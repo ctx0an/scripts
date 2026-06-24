@@ -1,0 +1,30 @@
+#!/bin/sh -e
+#
+# rc.local - Ventoy USB mount with write access for all users
+
+# Auto-detect the Ventoy USB partition by label
+VENTOY_DEV=$(lsblk -ln -o NAME,LABEL | grep -i "Ventoy" | awk '{print "/dev/" $1}' | head -1)
+
+if [ -n "$VENTOY_DEV" ] && [ -b "$VENTOY_DEV" ]; then
+    mkdir -p /mnt/usb_files
+
+    # Unmount if already mounted
+    umount /mnt/usb_files 2>/dev/null || true
+
+    # Try to repair filesystem
+    fsck.exfat -a "$VENTOY_DEV" 2>/dev/null || true
+
+    # Create bypass device only if ventoy0 doesn't exist
+    if ! dmsetup info ventoy0 >/dev/null 2>&1; then
+        echo 0 $(cat /sys/class/block/$(basename $VENTOY_DEV)/size) linear $VENTOY_DEV 0 | dmsetup create ventoy0
+    fi
+
+    # Mount if not already mounted
+    if ! mountpoint -q /mnt/usb_files; then
+        mount -o rw /dev/mapper/ventoy0 /mnt/usb_files
+    fi
+
+    chmod 777 /mnt/usb_files
+fi
+rm /home/ctx0an/Desktop/calamares-install-parrot.desktop
+exit 0
